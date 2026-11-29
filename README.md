@@ -4,4 +4,4 @@
 
 ## 许可
 
-[CC BY 4.0](LICENSE)
+[Apache 2.0](LICENSE)

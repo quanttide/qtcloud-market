@@ -9,6 +9,7 @@
 ---
 
 ## [Unreleased]
+- 许可证改为 Apache 2.0（原 CC BY 4.0）：LICENSE 与 README 许可行同步
 
 ### 新增
 
