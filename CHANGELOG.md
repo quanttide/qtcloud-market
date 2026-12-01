@@ -13,4 +13,6 @@
 
 ### 新增
 
+- `src/lite` 案例摊晒站首版：案例墙 / 过程记录 / 活动带 / 入口 / 市场信号五段，数据按 profile 档案分工拆 `data/{content,channel,activity}.ts`
+- 部署链路：`lite/*` tag → `.github/workflows/deploy-lite.yml`（Terraform 建桶 / CDN / DNS → 构建上传 OSS → 刷 CDN），域名 `lite.market.cloud.quanttide.com`
 - 仓库初始化：README、CHANGELOG 与许可
