@@ -1,17 +1,15 @@
 # qtcloud-market-lite
 
-量潮营销云的**案例摊晒站**——公开的只读站，把「不解释、把东西摆出来」这个策略站化。
-与全量平台分工：lite 只做展示，管理（内容/活动/渠道的增删改）归全量平台（立项中）。
+量潮营销云的**业务档案公开站**——展示层级：**业务 > 画像、内容、渠道、活动**，依次从模糊到精确（与 profile 档案整体逻辑同构）。与全量平台分工：lite 只做展示，管理（增删改）归全量平台（立项中）。
 
-数据对齐 profile 档案的分工（单一事实源在 profile 仓，这里只放对外的面）：
+数据对齐 profile 档案的分工（单一事实源在 profile 仓）：
 
 | 数据文件 | 对应档案 | 上站内容 |
 |---|---|---|
-| `src/data/content.ts` | content.md（内容计划与金句） | 案例墙与过程记录 |
-| `src/data/channel.ts` | channel.md（渠道） | 入口与市场信号 |
+| `src/data/persona.ts` | persona.md（营销画像） | 画像 |
+| `src/data/content.ts` | content.md（内容计划与金句） | 内容（案例墙与过程记录） |
+| `src/data/channel.ts` | channel.md（渠道） | 渠道（投放/拉新/找人/收口、入口、市场信号） |
 | `src/data/activity.ts` | activity.md（活动组织） | 活动顺序与状态 |
-
-画像与内部判断（persona、report）不上站。
 
 ## 开发
 
@@ -27,11 +25,12 @@ npm run build   # tsc -b && vite build
 ```
 src/
 ├── data/
-│   ├── content.ts    # 案例墙与过程记录
-│   ├── channel.ts    # 入口与市场信号
+│   ├── persona.ts    # 画像
+│   ├── content.ts    # 内容（案例墙与过程记录）
+│   ├── channel.ts    # 渠道（投放/拉新/找人/收口、入口、市场信号）
 │   └── activity.ts   # 活动顺序与状态
-├── App.tsx           # 五段展示：案例墙 → 过程记录 → 活动 → 入口 → 市场信号
-└── App.test.tsx      # 顺序、数量、状态计数、入口断言
+├── App.tsx           # 业务 > 画像 → 内容 → 渠道 → 活动
+└── App.test.tsx      # 层级、顺序、数量、状态计数、入口断言
 ```
 
 ## 发布
