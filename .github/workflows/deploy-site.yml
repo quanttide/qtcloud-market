@@ -1,0 +1,143 @@
+# 发布对外展示站 site：推送 site/* tag 时构建静态站，上传 OSS 站点桶
+# （qtcloud-market-site，IaC 见 manifests/terraform/site.tf），并刷新 CDN。
+#
+# 链路（照 deploy-lite.yml 同款模式）：
+#   site/* tag → Actions（npm ci + vite build + ossutil cp）→ OSS 桶（静态网站托管）
+#   → CDN（market.cloud.quanttide.com，IaC 见 manifests/terraform/site.tf）
+#   → 用户浏览器
+#
+# 触发说明：用 tag 精确匹配 site/ 前缀，避免其他 tag 误触发。
+#
+# 所需 GitHub secrets（org / repo 级）：
+#   - ALIYUN_ACCESS_KEY_ID / ALIYUN_ACCESS_KEY_SECRET：RAM 用户 AccessKey
+#     （Terraform + OSS 上传 + CDN 刷新；该 RAM 用户需对站点桶有写权限）
+#
+# 强制 HTTPS（site_https_force）暂不进 target：证书须先绑定 CDN
+# （acme.sh 单域名，reloadcmd ~/.acme.sh/deploy-cdn-cert-market-site.sh），
+# 绑定后再打开——照 deploy-lite.yml 的做法。
+
+name: Deploy Site
+
+on:
+  push:
+    tags:
+      - 'site/**'
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: true
+
+env:
+  OSS_BUCKET: qtcloud-market-site
+  OSS_ENDPOINT: oss-cn-hangzhou.aliyuncs.com
+  CDN_DOMAIN: market.cloud.quanttide.com
+
+jobs:
+  terraform:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TF_VAR_region: cn-hangzhou
+      TF_VAR_environment: prod
+      TF_STATE_BUCKET: quanttide-terraform-state
+      TF_STATE_KEY: qtcloud-market/terraform.tfstate
+      ALICLOUD_ACCESS_KEY: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+      ALICLOUD_SECRET_KEY: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+      ALICLOUD_REGION_ID: cn-hangzhou
+      TF_SITE_TARGETS: >-
+        -target=alicloud_oss_bucket.site
+        -target=alicloud_cdn_domain_new.site
+        -target=alicloud_cdn_domain_config.site_private_back
+        -target=alicloud_cdn_domain_config.site_root_rewrite
+        -target=alicloud_alidns_record.site
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.15.8'
+
+      - name: Terraform Init
+        working-directory: manifests/terraform
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ env.TF_STATE_BUCKET }}" \
+            -backend-config="key=${{ env.TF_STATE_KEY }}" \
+            -backend-config="region=${{ env.TF_VAR_region }}"
+
+      - name: Terraform Validate
+        working-directory: manifests/terraform
+        run: terraform validate -no-color
+
+      - name: Terraform Plan
+        working-directory: manifests/terraform
+        run: terraform plan -input=false -no-color ${{ env.TF_SITE_TARGETS }} -out=tfplan
+
+      - name: Terraform Apply
+        working-directory: manifests/terraform
+        run: terraform apply -input=false -no-color tfplan
+
+  build-and-deploy:
+    name: Build Web & Deploy to OSS
+    needs: terraform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/site/package-lock.json
+
+      - name: Install
+        working-directory: src/site
+        run: npm ci
+
+      - name: Build
+        working-directory: src/site
+        run: npm run build
+
+      - name: Setup ossutil
+        uses: manyuanrong/setup-ossutil@v3.0
+        with:
+          endpoint: ${{ env.OSS_ENDPOINT }}
+          access-key-id: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+          access-key-secret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+
+      - name: Upload Web to OSS（长缓存）
+        working-directory: src/site
+        run: |
+          ossutil cp dist/ oss://${{ env.OSS_BUCKET }}/ -r -f \
+            --exclude "index.html" \
+            --meta "Cache-Control:public,max-age=31536000"
+
+      - name: Upload entry files（no-cache）
+        working-directory: src/site
+        run: |
+          for f in index.html; do
+            ossutil cp dist/$f oss://${{ env.OSS_BUCKET }}/$f -f --meta "Cache-Control:no-cache"
+          done
+
+      - name: Refresh CDN
+        run: |
+          pip install aliyun-python-sdk-cdn
+          python -c "
+          from aliyunsdkcore.client import AcsClient
+          from aliyunsdkcdn.request.v20180510.RefreshObjectCachesRequest import RefreshObjectCachesRequest
+          import os
+          cli = AcsClient(os.environ['ALIYUN_ACCESS_KEY_ID'], os.environ['ALIYUN_ACCESS_KEY_SECRET'], 'cn-hangzhou')
+          req = RefreshObjectCachesRequest()
+          req.set_ObjectPath('https://${{ env.CDN_DOMAIN }}/')
+          req.set_ObjectType('Directory')
+          cli.do_action_with_exception(req)
+          "
+        env:
+          ALIYUN_ACCESS_KEY_ID: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+          ALIYUN_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}

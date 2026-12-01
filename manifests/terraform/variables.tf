@@ -27,3 +27,9 @@ variable "oss_lite_bucket" {
   type        = string
   default     = "qtcloud-market-lite"
 }
+
+variable "oss_site_bucket" {
+  description = "对外展示站 site 站点桶名（OSS 全局唯一；可覆盖，默认 qtcloud-market-site）"
+  type        = string
+  default     = "qtcloud-market-site"
+}

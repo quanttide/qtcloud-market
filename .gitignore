@@ -2,6 +2,6 @@
 manifests/terraform/.terraform/
 manifests/terraform/.terraform.lock.hcl
 
-# Node（src/lite）
+# Node（src/lite、src/site）
 node_modules/
 dist/

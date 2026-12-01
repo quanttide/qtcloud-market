@@ -8,6 +8,7 @@
 
 ## 目录
 
+- `src/site` — 对外展示站（Vite + React）：产品官网，卖营销云
 - `src/lite` — 业务档案公开站（Vite + React，只读）：profile 档案的投影，档案怎么分，站就怎么展示
 
 ## 发布
@@ -16,6 +17,7 @@
 
 | tag | 工作流 | 桶 / CDN |
 |-----|--------|----------|
+| `site/*` | `deploy-site.yml` | `qtcloud-market-site` / `market.cloud.quanttide.com` |
 | `lite/*` | `deploy-lite.yml` | `qtcloud-market-lite` / `lite.market.cloud.quanttide.com` |
 
 版本号由用户定；流程与坑见 [CONTRIBUTING.md](CONTRIBUTING.md)。
